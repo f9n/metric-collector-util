@@ -35,12 +35,12 @@ pub struct Target {
     pub alloy_instance: String,
     pub component_id: String,
     pub job: String,
-    pub target_url: Option<String>,
+    pub url: Option<String>,
     pub last_error: Option<String>,
     pub health: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct DiagnosticReport {
     pub total_targets: usize,
     pub healthy_targets: usize,
@@ -50,14 +50,9 @@ pub struct DiagnosticReport {
 }
 
 impl DiagnosticReport {
+    #[must_use]
     pub fn new() -> Self {
-        Self {
-            total_targets: 0,
-            healthy_targets: 0,
-            unhealthy_targets: 0,
-            targets: Vec::new(),
-            error_summary: HashMap::new(),
-        }
+        Self::default()
     }
 
     pub fn add_target(&mut self, target: Target) {
@@ -70,8 +65,10 @@ impl DiagnosticReport {
         }
 
         if let Some(ref error) = target.last_error {
-            let entry = self.error_summary.entry(error.clone()).or_default();
-            entry.push(format!("{}/{}", target.component_id, target.job));
+            self.error_summary
+                .entry(error.clone())
+                .or_default()
+                .push(format!("{}/{}", target.component_id, target.job));
         }
 
         self.targets.push(target);
@@ -99,7 +96,7 @@ mod tests {
             alloy_instance: "http://localhost:12345".to_string(),
             component_id: "test/component".to_string(),
             job: "test-job".to_string(),
-            target_url: Some("http://target:8080".to_string()),
+            url: Some("http://target:8080".to_string()),
             last_error: None,
             health: "up".to_string(),
         };
@@ -119,7 +116,7 @@ mod tests {
             alloy_instance: "http://localhost:12345".to_string(),
             component_id: "test/component".to_string(),
             job: "test-job".to_string(),
-            target_url: Some("http://target:8080".to_string()),
+            url: Some("http://target:8080".to_string()),
             last_error: Some("connection refused".to_string()),
             health: "down".to_string(),
         };
@@ -141,7 +138,7 @@ mod tests {
             alloy_instance: "http://localhost:12345".to_string(),
             component_id: "test/component1".to_string(),
             job: "job1".to_string(),
-            target_url: None,
+            url: None,
             last_error: Some("timeout".to_string()),
             health: "down".to_string(),
         };
@@ -150,7 +147,7 @@ mod tests {
             alloy_instance: "http://localhost:12345".to_string(),
             component_id: "test/component2".to_string(),
             job: "job2".to_string(),
-            target_url: None,
+            url: None,
             last_error: Some("timeout".to_string()),
             health: "down".to_string(),
         };

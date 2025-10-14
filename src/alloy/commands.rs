@@ -1,5 +1,5 @@
 use anyhow::Result;
-use colored::*;
+use colored::Colorize;
 use tabled::{
     Table, Tabled,
     settings::{Modify, Style, Width, object::Columns},
@@ -72,14 +72,14 @@ async fn handle_peers_command(command: PeersCommands) -> Result<()> {
                     is_self: if peer.is_self {
                         "✓".to_string()
                     } else {
-                        "".to_string()
+                        String::new()
                     },
                 })
                 .collect();
 
             let mut table = Table::new(rows);
             table.with(Style::rounded());
-            println!("{}", table);
+            println!("{table}");
         }
     }
 
@@ -137,13 +137,15 @@ async fn handle_diagnose_command(
             println!("\n{}: {}", "Error".red().bold(), error.yellow());
             println!("Affected targets ({}):", targets.len());
             for target in targets {
-                println!("  • {}", target);
+                println!("  • {target}");
             }
         }
         println!();
     }
 
-    if !report.targets.is_empty() {
+    if report.targets.is_empty() {
+        println!("{}", "No prometheus.scrape components found".yellow());
+    } else {
         let filtered_targets: Vec<_> = if errors_only {
             report
                 .targets
@@ -161,19 +163,17 @@ async fn handle_diagnose_command(
             let rows: Vec<TargetRow> = filtered_targets
                 .into_iter()
                 .map(|target| {
-                    let error_display =
-                        target.last_error.clone().unwrap_or_else(|| "-".to_string());
+                    let error_display = target.last_error.as_deref().unwrap_or("-");
 
-                    let target_url_display =
-                        target.target_url.clone().unwrap_or_else(|| "-".to_string());
+                    let target_url_display = target.url.as_deref().unwrap_or("-");
 
                     TargetRow {
                         alloy_instance: target.alloy_instance.clone(),
                         component: target.component_id.clone(),
-                        target_url: target_url_display,
+                        target_url: target_url_display.to_string(),
                         job: target.job.clone(),
                         health: target.health.clone(),
-                        last_error: error_display,
+                        last_error: error_display.to_string(),
                     }
                 })
                 .collect();
@@ -188,12 +188,10 @@ async fn handle_diagnose_command(
             };
 
             table.with(Modify::new(Columns::new(5..6)).with(Width::wrap(error_col_width)));
-            println!("{}", table);
+            println!("{table}");
         } else if errors_only {
             println!("{}", "No targets with errors found!".green());
         }
-    } else {
-        println!("{}", "No prometheus.scrape components found".yellow());
     }
 
     Ok(())
@@ -219,7 +217,7 @@ fn output_json(report: &super::types::DiagnosticReport, errors_only: bool) -> Re
                 "alloy_instance": target.alloy_instance,
                 "component_id": target.component_id,
                 "job": target.job,
-                "target_url": target.target_url,
+                "url": target.url,
                 "health": target.health,
                 "last_error": target.last_error,
             })

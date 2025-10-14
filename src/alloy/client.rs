@@ -26,7 +26,7 @@ impl AlloyClient {
             .get(&url)
             .send()
             .await
-            .context(format!("Failed to fetch peers from {}", url))?;
+            .context(format!("Failed to fetch peers from {url}"))?;
 
         if !response.status().is_success() {
             anyhow::bail!("API returned error: {}", response.status());
@@ -51,7 +51,7 @@ impl AlloyClient {
                     e
                 )
             } else {
-                anyhow::anyhow!("Failed to fetch components from {}: {}", url, e)
+                anyhow::anyhow!("Failed to fetch components from {url}: {e}")
             }
         })?;
 
@@ -76,7 +76,7 @@ impl AlloyClient {
             .get(&url)
             .send()
             .await
-            .context(format!("Failed to fetch module components from {}", url))?;
+            .context(format!("Failed to fetch module components from {url}"))?;
 
         if !response.status().is_success() {
             anyhow::bail!("API returned error: {}", response.status());
@@ -103,7 +103,7 @@ impl AlloyClient {
             .get(&url)
             .send()
             .await
-            .context(format!("Failed to fetch component detail from {}", url))?;
+            .context(format!("Failed to fetch component detail from {url}"))?;
 
         if !response.status().is_success() {
             anyhow::bail!("API returned error: {}", response.status());
@@ -125,10 +125,7 @@ impl AlloyClient {
                 peers_list
             }
             Err(e) => {
-                eprintln!(
-                    "⚠ Could not fetch peers (will scan only this instance): {}",
-                    e
-                );
+                eprintln!("⚠ Could not fetch peers (will scan only this instance): {e}");
                 return self.diagnose_single(filter_component.clone()).await;
             }
         };
@@ -193,17 +190,14 @@ impl AlloyClient {
             visited.insert(path.clone());
 
             if self.verbose {
-                eprintln!("  [DEBUG] Processing module: {}", path);
+                eprintln!("  [DEBUG] Processing module: {path}");
             }
 
             let module_components = match self.get_module_components(&path).await {
                 Ok(comps) => comps,
                 Err(e) => {
                     if self.verbose {
-                        eprintln!(
-                            "  [DEBUG] Failed to get components for module {}: {}",
-                            path, e
-                        );
+                        eprintln!("  [DEBUG] Failed to get components for module {path}: {e}");
                     }
                     continue;
                 }
@@ -218,12 +212,11 @@ impl AlloyClient {
                 }
 
                 if component.name == "prometheus.scrape" {
-                    let detail = match self
+                    let Ok(detail) = self
                         .get_component_detail(&component.module_id, &component.local_id)
                         .await
-                    {
-                        Ok(d) => d,
-                        Err(_) => continue,
+                    else {
+                        continue;
                     };
 
                     let targets = self.parse_targets_from_debuginfo(
@@ -242,12 +235,11 @@ impl AlloyClient {
                     }
                 }
 
-                let detail = match self
+                let Ok(detail) = self
                     .get_component_detail(&component.module_id, &component.local_id)
                     .await
-                {
-                    Ok(d) => d,
-                    Err(_) => continue,
+                else {
+                    continue;
                 };
 
                 if let Some(created_modules) = detail.data.get("createdModuleIDs")
@@ -259,7 +251,7 @@ impl AlloyClient {
                         {
                             queue.push(new_module_id.to_string());
                             if self.verbose {
-                                eprintln!("    [DEBUG] Queued module: {}", new_module_id);
+                                eprintln!("    [DEBUG] Queued module: {new_module_id}");
                             }
                         }
                     }
@@ -287,7 +279,7 @@ impl AlloyClient {
                     let mut job = String::from("unknown");
                     let mut health = String::from("unknown");
                     let mut last_error: Option<String> = None;
-                    let mut target_url: Option<String> = None;
+                    let mut url: Option<String> = None;
 
                     for attr in body {
                         if let Some(attr_obj) = attr.as_object() {
@@ -303,11 +295,11 @@ impl AlloyClient {
                                         .to_string();
                                 }
                                 Some("url") => {
-                                    target_url = attr_obj
+                                    url = attr_obj
                                         .get("value")
                                         .and_then(|v| v.get("value"))
                                         .and_then(|v| v.as_str())
-                                        .map(|s| s.to_string());
+                                        .map(std::string::ToString::to_string);
                                 }
                                 Some("health") => {
                                     health = attr_obj
@@ -322,7 +314,7 @@ impl AlloyClient {
                                         .get("value")
                                         .and_then(|v| v.get("value"))
                                         .and_then(|v| v.as_str())
-                                        .map(|s| s.to_string())
+                                        .map(std::string::ToString::to_string)
                                         .filter(|s| !s.is_empty());
                                 }
                                 _ => {}
@@ -332,9 +324,9 @@ impl AlloyClient {
 
                     targets.push(Target {
                         alloy_instance: self.base_url.clone(),
-                        component_id: format!("{}/{}", module_id, local_id),
+                        component_id: format!("{module_id}/{local_id}"),
                         job,
-                        target_url,
+                        url,
                         last_error,
                         health,
                     });
